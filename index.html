@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cày Xu & Đổi Quà</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f7f6; margin: 0; padding: 15px; display: flex; justify-content: center; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 100%; max-width: 450px; }
+        h2, h3 { text-align: center; color: #333; margin: 10px 0; }
+        .balance { text-align: center; font-size: 20px; color: #2ecc71; font-weight: bold; background: #eafaf1; padding: 10px; border-radius: 8px; margin-bottom: 15px; }
+        
+        .box { background: #f8f9fa; border: 1px solid #ddd; padding: 12px; border-radius: 8px; margin-bottom: 15px; }
+        .btn-event { width: 100%; padding: 12px; background: #3498db; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 15px; margin-bottom: 8px; }
+        .btn-daily { background: #f39c12; }
+        .timer { text-align: center; font-size: 13px; color: #e74c3c; margin-top: 5px; font-weight: bold; }
+        
+        .form-group { margin-bottom: 12px; }
+        label { display: block; margin-bottom: 5px; color: #555; font-size: 13px; font-weight: bold; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 15px; }
+        .btn-submit { width: 100%; padding: 12px; background: #e74c3c; color: white; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-submit:disabled { background: #bdc3c7; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>CÀY XU & ĐỔI QUÀ</h2>
+    <div class="balance">Số dư: <span id="userCoins">0</span> Xu</div>
+
+    <!-- KHU VỰC CÀY XU (MỞ CẢ TUẦN) -->
+    <div class="box">
+        <h3>Nhiệm Vụ Tích Xu (Mở 24/7)</h3>
+        <button class="btn-event btn-daily" id="btnDaily" onclick="claimDaily()">🎁 Điểm danh hôm nay (+10 Xu)</button>
+        <button class="btn-event" onclick="clickLink()">🔗 Vượt Link Nhận 10 Xu</button>
+    </div>
+
+    <!-- KHU VỰC ĐỔI QUÀ (CHỈ MỞ T7 8H-12H) -->
+    <div class="box">
+        <h3>🎁 Đổi Quà (Chỉ mở T7 8h-12h)</h3>
+        <div class="timer" id="timerText"></div>
+        
+        <div class="form-group" style="margin-top: 10px;">
+            <label>Chọn mốc đổi quà:</label>
+            <select id="rewardPackage">
+                <option value="11999">Gói 100k (~510 KC) - 11.999 Xu</option>
+                <option value="23998">Gói 200k (~1.020 KC) - 23.998 Xu</option>
+                <option value="59995">Gói 500k (~2.550 KC) - 59.995 Xu</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>ID Game (Free Fire / Khác):</label>
+            <input type="text" id="gameId" placeholder="Nhập ID trong game">
+        </div>
+
+        <div class="form-group">
+            <label>Tên nhân vật trong game:</label>
+            <input type="text" id="gameName" placeholder="Nhập chính xác tên nhân vật">
+        </div>
+
+        <button class="btn-submit" id="btnRedeem" onclick="submitRedeem()">Xác Nhận Đổi Quà</button>
+    </div>
+</div>
+
+<script>
+    const BOT_TOKEN = '8668921422:AAGG8EMMd5WB164LEg-H4SiQ-RB-OyViR10';
+    const CHAT_ID = '8606142501';
+
+    let coins = parseInt(localStorage.getItem('coins')) || 0;
+    let redeemToday = parseInt(localStorage.getItem('redeemToday')) || 0;
+    let lastDailyDate = localStorage.getItem('lastDailyDate') || '';
+    let lastRedeemDate = localStorage.getItem('lastRedeemDate') || '';
+
+    const todayStr = new Date().toDateString();
+
+    // Reset lượt đổi nếu sang ngày mới
+    if (lastRedeemDate !== todayStr) {
+        redeemToday = 0;
+        localStorage.setItem('redeemToday', 0);
+        localStorage.setItem('lastRedeemDate', todayStr);
+    }
+
+    function updateUI() {
+        document.getElementById('userCoins').innerText = coins.toLocaleString();
+
+        const btnDaily = document.getElementById('btnDaily');
+        if (lastDailyDate === todayStr) {
+            btnDaily.disabled = true;
+            btnDaily.innerText = "✅ Đã điểm danh hôm nay";
+        }
+    }
+
+    // Điểm danh
+    function claimDaily() {
+        if (lastDailyDate !== todayStr) {
+            coins += 10;
+            lastDailyDate = todayStr;
+            localStorage.setItem('coins', coins);
+            localStorage.setItem('lastDailyDate', todayStr);
+            alert("Bạn đã nhận thành công +10 Xu điểm danh!");
+            updateUI();
+        }
+    }
+
+    // Vượt link cày Xu (Không giới hạn)
+    function clickLink() {
+        window.open('HTTPS://YOUR_LINK4M_URL_HERE', '_blank');
+        coins += 10;
+        localStorage.setItem('coins', coins);
+        updateUI();
+    }
+
+    // Kiểm tra khung giờ đổi quà (Thứ 7 từ 8h đến 12h)
+    function checkRedeemTime() {
+        const now = new Date();
+        const day = now.getDay(); // 6 = Thứ 7
+        const hour = now.getHours();
+
+        const btnRedeem = document.getElementById('btnRedeem');
+        const timerText = document.getElementById('timerText');
+
+        if (day === 6 && hour >= 8 && hour < 12) {
+            if (redeemToday >= 200) {
+                btnRedeem.disabled = true;
+                timerText.innerText = "⚠️ Đã hết 200 lượt đổi quà của khung giờ hôm nay!";
+            } else {
+                btnRedeem.disabled = false;
+                timerText.innerText = `🔥 Cổng đổi quà đang mở! (Đã đổi: ${redeemToday}/200 lượt)`;
+            }
+        } else {
+            btnRedeem.disabled = true;
+            timerText.innerText = "⏳ Cổng đổi quà chỉ mở từ 8h00 - 12h00 sáng Thứ 7!";
+        }
+    }
+
+    // Gửi yêu cầu đổi quà
+    async function submitRedeem() {
+        const packageCoins = parseInt(document.getElementById('rewardPackage').value);
+        const packageText = document.getElementById('rewardPackage').options[document.getElementById('rewardPackage').selectedIndex].text;
+        const gameId = document.getElementById('gameId').value.trim();
+        const gameName = document.getElementById('gameName').value.trim();
+
+        if (!gameId || !gameName) {
+            alert("Vui lòng nhập đầy đủ ID và Tên nhân vật!");
+            return;
+        }
+
+        if (coins < packageCoins) {
+            alert(`Bạn không đủ Xu! Cần ${packageCoins.toLocaleString()} Xu.`);
+            return;
+        }
+
+        const text = `🔔 *ĐƠN ĐỔI QUÀ MỚI!*\n\n` +
+                     `🆔 *ID Game:* \`${gameId}\`\n` +
+                     `🏷️ *Tên Game:* ${gameName}\n` +
+                     `🎁 *Gói đổi:* ${packageText}\n` +
+                     `🪙 *Số Xu Trừ:* ${packageCoins.toLocaleString()} Xu\n` +
+                     `⏰ *Thời gian:* ${new Date().toLocaleString('vi-VN')}`;
+
+        try {
+            const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    chat_id: CHAT_ID,
+                    text: text,
+                    parse_mode: 'Markdown'
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.ok) {
+                coins -= packageCoins;
+                redeemToday += 1;
+                localStorage.setItem('coins', coins);
+                localStorage.setItem('redeemToday', redeemToday);
+                updateUI();
+                checkRedeemTime();
+                alert("Đổi quà thành công! Đơn đã gửi về Telegram.");
+            } else {
+                alert("Lỗi khi gửi yêu cầu!");
+            }
+        } catch (e) {
+            alert("Không thể kết nối máy chủ!");
+        }
+    }
+
+    updateUI();
+    checkRedeemTime();
+    setInterval(checkRedeemTime, 10000);
+</script>
+
+</body>
+</html>
